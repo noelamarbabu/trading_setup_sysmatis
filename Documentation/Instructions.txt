@@ -1,0 +1,99 @@
+# INSTALL DEPENDENCIES (Option A: use package.json)
+# Run this in the project root to install all dependencies listed in package.json
+npm install
+
+# INSTALL DEPENDENCIES (Option B: install all packages with a single command)
+# Use this if package.json is missing or you want to ensure packages are installed explicitly
+npm install ora@5 yahoo-finance2 technicalindicators exceljs dotenv fs-extra groq-sdk node-telegram-bot-api puppeteer chart.js chartjs-node-canvas cron --save
+
+# (macOS) Install Chrome for Puppeteer if needed
+brew install --cask google-chrome
+export PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+
+# CREATE .env TEMPLATE (edit values after creating)
+cat > .env.template <<'EOF'
+GROQ_API_KEY_1="sk-xxxxxxxx"
+GROQ_API_KEY_2="sk-yyyyyyyy"
+AI_MODEL_NAME_1="llama3-70b-8192"
+AI_MODEL_NAME_2="llama3-8b-8192"
+TELEGRAM_API_TOKEN="123456:ABCDEF"
+TELEGRAM_CHAT_ID="987654321"
+PUPPETEER_EXECUTABLE_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
+EOF
+cp .env.template .env
+open -a TextEdit .env
+
+# RUNNING THE JAVA-SCRIPT FILES
+# 1) trading_sequence.js — orchestrator: runs backtest then quick check (useful for CI/scheduled runs)
+node trading_sequence.js
+
+# 2) quick_trade_check.js — single snapshot decision + PDF trade report
+node quick_trade_check.js
+
+# 3) advanced_backtest.js — full historical backtest, performance XLSX/PDF outputs (may take longer)
+node advanced_backtest.js
+# or if package.json provides a script
+npm run backtest
+
+# 4) trading_monitor.js — real-time monitoring system
+# Run one analysis and exit
+node trading_monitor.js once
+# Start scheduled mode (uses CONFIG.tradingSchedule in the script)
+node trading_monitor.js scheduled
+# Start manual interactive mode (default) — press 'r' to run analysis, 'q' to quit
+node trading_monitor.js
+
+# QUICK VERIFICATION COMMANDS (check outputs and logs)
+ls -la backtest
+ls -la Trades
+ls -la logs
+tail -n 200 logs/trade_history.json
+open backtest/backtest_reports.pdf || true
+open Trades || true
+
+# GIT & GITHUB: Basic workflow to push code and create PRs
+# Initialize local repo (if needed)
+git init
+git add .
+git commit -m "Initial commit"
+
+# Create and push to a new GitHub repo using GitHub CLI (gh). Replace placeholders below.
+gh auth login --web
+gh repo create <your-github-username>/<your-repo-name> --public --source=. --remote=origin --push
+
+git remote -v
+
+# Create a feature branch, add changes, push, and open a pull request
+git checkout -b feature/documentation
+git add Documentation/README.md Documentation/Instructions.txt .env.template
+git commit -m "docs: add README and structured instructions"
+git push -u origin feature/documentation
+
+gh pr create --base main --head feature/documentation --title "Add documentation" --body "Add README and clearer instructions"
+
+# Merge PR locally (after review) and push to main
+git checkout main
+git pull origin main
+git merge feature/documentation
+git push origin main
+
+# OPTIONAL: Set GitHub repository secrets (for Actions / CI). Replace values as needed.
+gh secret set GROQ_API_KEY_1 --body "sk-xxxxxxxx"
+gh secret set GROQ_API_KEY_2 --body "sk-yyyyyyyy"
+gh secret set TELEGRAM_API_TOKEN --body "123456:ABCDEF"
+
+# OPTIONAL: Trigger or inspect GitHub Actions workflows
+gh workflow list
+gh workflow run daily-trading-sequence.yml --ref main
+gh workflow view daily-trading-sequence.yml
+
+# TROUBLESHOOTING / COMMON CHECKS
+node -v
+npm -v
+rm -rf node_modules && npm install
+# Run and capture logs for debugging
+node quick_trade_check.js 2>&1 | tee logs/quick_trade_check_run.log
+node advanced_backtest.js 2>&1 | tee logs/advanced_backtest_run.log
+
+# END
+
